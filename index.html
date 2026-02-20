@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中文听读配对游戏</title>
+    <style>
+        body { font-family: 'Microsoft YaHei', sans-serif; text-align: center; background-color: #f7f9fc; padding-bottom: 50px; }
+        h1 { color: #2c3e50; margin-top: 20px; }
+        .game-container { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; max-width: 800px; margin: 20px auto; padding: 10px; }
+        .card { height: 150px; background-color: #4a90e2; color: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; 
+                cursor: pointer; border-radius: 15px; transition: transform 0.4s, background-color 0.3s; user-select: none; border: 4px solid #357abd; }
+        .card.flipped { background-color: white; color: #333; transform: rotateY(360deg); }
+        .card .pinyin { font-size: 1rem; color: #ff7e5f; margin-bottom: 5px; visibility: hidden; }
+        .card .chinese { font-size: 1.8rem; font-weight: bold; visibility: hidden; }
+        .card .english { font-size: 0.85rem; color: #95a5a6; margin-top: 5px; visibility: hidden; }
+        .card.flipped .pinyin, .card.flipped .chinese, .card.flipped .english { visibility: visible; }
+        .card.matched { background-color: #d4edda; border-color: #28a745; color: #155724; cursor: default; }
+        #message { font-size: 1.8rem; font-weight: bold; color: #28a745; margin: 15px; min-height: 40px; }
+        .btn { padding: 12px 25px; font-size: 1.1rem; cursor: pointer; border-radius: 25px; background: #ff7e5f; color: white; border: none; transition: 0.2s; }
+        .btn:hover { background: #feb47b; }
+        @media (min-width: 600px) { .game-container { grid-template-columns: repeat(4, 1fr); } }
+    </style>
+</head>
+<body>
+
+    <h1>🔊 中文听读连连看</h1>
+    <p>点击卡片听读音，并找出配对的对话！</p>
+    
+    <div id="message"></div>
+    <div class="game-container" id="gameBoard"></div>
+    <button class="btn" onclick="location.reload()">重新开始 (Restart)</button>
+
+    <script>
+        const pairs = [
+            { a: {zh: "老师，您早！", py: "lǎoshī, nín zǎo!", en: "Good morning, teacher!"}, 
+              b: {zh: "你早！", py: "nǐ zǎo!", en: "Good morning!"} },
+            { a: {zh: "对不起！", py: "duì bu qǐ!", en: "I'm sorry!"}, 
+              b: {zh: "没关系。", py: "méi guān xi.", en: "It's okay."} },
+            { a: {zh: "再见！", py: "zài jiàn!", en: "Goodbye!"}, 
+              b: {zh: "再见！", py: "zài jiàn!", en: "Goodbye!"} },
+            { a: {zh: "你叫什么名字？", py: "nǐ jiào shénme míngzi?", en: "What is your name?"}, 
+              b: {zh: "我叫京京。", py: "wǒ jiào Jīngjing.", en: "My name is Jingjing."} },
+            { a: {zh: "你好！", py: "nǐ hǎo!", en: "Hello!"}, 
+              b: {zh: "你好！", py: "nǐ hǎo!", en: "Hello!"} },
+            { a: {zh: "你几岁？", py: "nǐ jǐ suì?", en: "How old are you?"}, 
+              b: {zh: "我五岁。", py: "wǒ wǔ suì.", en: "I am five years old."} },
+            { a: {zh: "你上几年级？", py: "nǐ shàng jǐ niánjí?", en: "What grade are you in?"}, 
+              b: {zh: "我上一年级。", py: "wǒ shàng yī niánjí.", en: "I am in first grade."} }
+        ];
+
+        let cardsData = [];
+        pairs.forEach((pair, index) => {
+            cardsData.push({ ...pair.a, id: index });
+            cardsData.push({ ...pair.b, id: index });
+        });
+        cardsData.sort(() => Math.random() - 0.5);
+
+        const board = document.getElementById('gameBoard');
+        let flippedCards = [];
+        let matchedCount = 0;
+
+        // 语音朗读函数
+        function speak(text) {
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'zh-CN'; // 设置为中文
+            utterance.rate = 0.8;    // 语速稍微调慢一点，适合小朋友
+            window.speechSynthesis.speak(utterance);
+        }
+
+        cardsData.forEach((data) => {
+            const card = document.createElement('div');
+            card.classList.add('card');
+            card.dataset.id = data.id;
+            card.innerHTML = `
+                <div class="pinyin">${data.py}</div>
+                <div class="chinese">${data.zh}</div>
+                <div class="english">${data.en}</div>
+            `;
+            card.addEventListener('click', function() {
+                if (flippedCards.length < 2 && !this.classList.contains('flipped')) {
+                    this.classList.add('flipped');
+                    speak(data.zh); // 点击时朗读
+                    flippedCards.push(this);
+                    if (flippedCards.length === 2) checkMatch();
+                }
+            });
+            board.appendChild(card);
+        });
+
+        function checkMatch() {
+            const [card1, card2] = flippedCards;
+            if (card1.dataset.id === card2.dataset.id) {
+                card1.classList.add('matched');
+                card2.classList.add('matched');
+                matchedCount++;
+                flippedCards = [];
+                if (matchedCount === pairs.length) {
+                    setTimeout(() => {
+                        document.getElementById('message').innerText = "🎉 祝贺你！You did it!";
+                        speak("太棒了！你全部找对了！");
+                    }, 500);
+                }
+            } else {
+                setTimeout(() => {
+                    card1.classList.remove('flipped');
+                    card2.classList.remove('flipped');
+                    flippedCards = [];
+                }, 1200);
+            }
+        }
+    </script>
+</body>
+</html>
